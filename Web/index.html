@@ -1,0 +1,858 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Симулятор ПВЗ</title>
+<style>
+:root{--bg:#f4f5f8;--card:#fff;--ink:#1b2130;--mute:#667085;--line:#e2e5ec;--acc:#2f6fed;--acc-soft:#e8f0fe;--ok:#1a9d5c;--warn:#d9822b;--bad:#d64545;--busy:#fde9c8;--idle:#e4f5ea;--bad-soft:#fbe3e3;--ok-soft:#e4f5ea;--warn-soft:#fdf0dc}
+@media (prefers-color-scheme:dark){:root{--bg:#11141b;--card:#1a1f29;--ink:#e8ebf2;--mute:#9aa3b5;--line:#2b3242;--acc:#6b9bff;--acc-soft:#1f2a44;--ok:#43c586;--warn:#f0a050;--bad:#f06a6a;--busy:#4a3a1c;--idle:#17372a;--bad-soft:#4a2326;--ok-soft:#17372a;--warn-soft:#3d2f17}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:12px 20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);background:var(--card)}
+header h1{font-size:18px;margin:0}
+.sub{color:var(--mute);font-size:13px}
+@media(max-width:600px){header{padding:10px 14px;flex-wrap:wrap}header>.sub{display:none}}
+#db{margin-left:auto;font-size:13px;color:var(--mute);white-space:nowrap}
+#db i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--mute);margin-right:6px}
+#db.ok i{background:var(--ok)}#db.bad i{background:var(--bad)}
+.layout{max-width:1260px;margin:0 auto;padding:16px;display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;align-items:start}
+.layout>*{min-width:0}
+@media(max-width:940px){.layout{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+aside.card{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;padding:0}
+aside .inner{padding:16px 16px 0}
+@media(max-width:940px){aside.card{position:static;max-height:none;overflow:visible}}
+h2{font-size:16px;margin:0 0 4px}
+h3{font-size:14px;margin:18px 0 6px}
+label{display:block;font-size:13.5px;color:var(--ink);margin-bottom:3px}
+input,select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+input:focus,select:focus,button:focus-visible,summary:focus-visible,.tip:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field{margin-bottom:10px}
+button{padding:9px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff;width:100%;font-weight:600;padding:11px}
+button:disabled{opacity:.55;cursor:wait}
+.hint{font-size:12.5px;color:var(--mute);margin:4px 0 0}
+#msg{font-size:13px;margin-top:8px;min-height:20px}#msg.err{color:var(--bad)}#msg.ok{color:var(--ok)}
+details{margin-top:12px}summary{cursor:pointer;color:var(--mute);font-size:13.5px}
+canvas{width:100%;display:block}
+#dens{height:96px;margin-top:6px}
+#speedc{height:64px;margin-top:6px}
+.step{border-top:1px solid var(--line);padding-top:12px;margin-top:14px}
+.step:first-of-type{border-top:0;margin-top:10px;padding-top:0}
+.step h3{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:14.5px}
+.num{width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;font-size:12.5px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.runbar{position:sticky;bottom:0;background:var(--card);padding:10px 16px 12px;border-top:1px solid var(--line);margin-top:14px}
+.tip{position:relative;display:inline-flex;width:16px;height:16px;border-radius:50%;background:var(--acc-soft);color:var(--acc);font-size:11px;font-weight:700;align-items:center;justify-content:center;cursor:help;margin-left:4px;vertical-align:middle}
+.tip>span{display:none;position:absolute;left:-8px;top:22px;width:230px;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:12.5px;font-weight:400;line-height:1.4;z-index:20;text-align:left}
+#tipbox{position:fixed;display:none;max-width:260px;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:12.5px;line-height:1.4;z-index:1000;box-shadow:0 6px 18px rgba(0,0,0,.25);pointer-events:none}
+.tip.r>span{left:auto;right:-8px}
+.cmpt td small{display:block}
+.cmpt td,.cmpt th{padding-left:6px;padding-right:6px;font-size:13px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:-4px 0 14px;overflow-x:auto}
+.tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--mute);padding:8px 14px;white-space:nowrap}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc);font-weight:600}
+.lead{color:var(--mute);margin:0 0 12px;font-size:14px}
+.empty{padding:8px 4px}
+.empty h2{font-size:18px;margin-bottom:6px}
+.steps3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+@media(max-width:640px){.steps3{grid-template-columns:1fr}}
+.steps3>div{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px}
+.steps3 b{display:block;margin-bottom:2px}
+.title{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+.title b{font-size:17px}
+.chip{padding:2px 9px;border-radius:10px;font-size:12px;background:var(--acc-soft);color:var(--acc);white-space:nowrap}
+.chip.ok{background:var(--ok-soft);color:var(--ok)}.chip.warn{background:var(--warn-soft);color:var(--warn)}.chip.bad{background:var(--bad-soft);color:var(--bad)}
+.verdict{margin:12px 0;padding:14px 16px;border-radius:12px;border-left:6px solid var(--acc);background:var(--acc-soft)}
+.verdict.ok{border-left-color:var(--ok);background:var(--ok-soft)}.verdict.warn{border-left-color:var(--warn);background:var(--warn-soft)}.verdict.bad{border-left-color:var(--bad);background:var(--bad-soft)}
+.verdict>div>b{display:block;font-size:19px;margin-bottom:2px}.verdict .ico{flex:none}
+.verdict p{margin:4px 0 0;font-size:14.5px}
+.verdict .why{font-size:13.5px;color:var(--mute)}
+.main3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:760px){.main3{grid-template-columns:1fr}}
+.kpi{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.kpi .n{font-size:13px;color:var(--mute);display:flex;justify-content:space-between;gap:6px;align-items:center}
+.kpi b{display:block;font-size:24px;margin:2px 0}
+.kpi p{margin:4px 0 0;font-size:12.5px;color:var(--mute);line-height:1.4}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
+@media(max-width:760px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpis .kpi b{font-size:18px}
+.read{margin:14px 0 0;border:1px solid var(--line);border-radius:12px;padding:12px 16px}
+.read h3{margin:0 0 6px}
+.read ul{margin:0;padding-left:20px}.read li{margin:5px 0;font-size:14.5px}
+.read .go{margin-top:10px;font-size:13.5px;color:var(--mute)}
+.recommendation-title{font-weight:600;margin:6px 0}.recommendation-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+#recommendations .tablewrap{margin-top:10px}
+#recommendations th{white-space:normal;line-height:1.25}
+#recommendations table{min-width:590px}
+.note{font-size:12.5px;color:var(--mute);margin:8px 0 0}
+.stage{display:grid;grid-template-columns:200px 1fr;gap:16px;margin-top:6px}
+@media(max-width:640px){.stage{grid-template-columns:1fr}}
+#clock{font-size:32px;font-weight:700;font-variant-numeric:tabular-nums}
+#queue{display:flex;flex-wrap:wrap;gap:4px;min-height:20px;align-content:flex-start;margin-top:8px}
+#queue i{width:13px;height:13px;border-radius:50%;background:var(--warn);display:block}
+#staff{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.emp{border-radius:10px;padding:9px;background:var(--idle);border:1px solid var(--line);font-size:13px}
+.emp.busy{background:var(--busy)}.emp b{display:block;font-size:14px}
+#chart{height:170px;margin-top:10px}
+.ctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.ctl input[type=range]{flex:1;min-width:140px;padding:0}.ctl select{width:auto}
+.tablewrap{overflow:auto;max-height:360px}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{position:sticky;top:0;background:var(--card);color:var(--mute);font-weight:600}
+td small{color:var(--mute)}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--bg)}tr.sel td{background:var(--busy)}
+.tag{padding:1px 7px;border-radius:9px;font-size:12px;background:var(--bg)}
+.tag.arrival{color:var(--acc)}.tag.service_start{color:var(--warn)}.tag.service_end{color:var(--ok)}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:12px}
+.mode{border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;display:block;color:var(--ink);font-size:14px}
+.mode input{width:auto;margin-right:6px}.mode small{display:block;color:var(--mute);font-size:12.5px;margin-top:2px}
+.mode:has(input:checked){border-color:var(--acc);background:var(--acc-soft)}
+.cmp2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:640px){.cmp2{grid-template-columns:1fr}}
+.cmp2 td:first-child,.ref td:first-child{color:var(--mute)}
+.ref td,.ref th{white-space:normal}
+.hide{display:none!important}
+
+header{background:linear-gradient(120deg,#2f6fed,#7b4ff0);color:#fff;border-bottom:0}
+header .sub{color:#e3e8ff}header #db{color:#e3e8ff}
+header h1{font-size:20px;letter-spacing:.2px}
+.layout.solo{grid-template-columns:minmax(0,1fr)}.layout.solo aside{display:none}
+.pbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--acc-soft);border-radius:10px;padding:10px 14px;margin:0 0 14px;font-size:14px}
+.pbar span{flex:1;min-width:200px}
+.hero{display:flex;gap:8px;font-size:34px;margin:6px 0 10px;align-items:center}
+.hero .a1{animation:walk 2.4s ease-in-out infinite}.hero .a2{animation:walk 2.4s ease-in-out .4s infinite}.hero .a3{animation:walk 2.4s ease-in-out .8s infinite}
+@keyframes walk{0%,100%{transform:translateX(0)}50%{transform:translateX(10px)}}
+@keyframes pop{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+#resbox>*{animation:pop .45s ease both}#resbox>*:nth-child(2){animation-delay:.05s}#resbox>*:nth-child(3){animation-delay:.12s}#resbox>*:nth-child(4){animation-delay:.2s}#resbox>*:nth-child(5){animation-delay:.28s}
+.verdict{display:flex;gap:14px;align-items:center}.verdict .ico{font-size:42px;line-height:1}
+.kpi{transition:transform .15s,box-shadow .15s}.kpi:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.08)}
+.kpi .e{font-size:20px;margin-right:4px}
+.steps3>div{transition:transform .15s}.steps3>div:hover{transform:translateY(-2px);border-color:var(--acc)}
+.steps3 .e{font-size:26px;display:block;margin-bottom:2px}
+.stage{background:linear-gradient(180deg,var(--acc-soft),transparent);border-radius:12px;padding:12px}
+#queue{font-size:20px;line-height:1.1;gap:0}
+#queue i{display:none}
+.emp{text-align:center;transition:background .3s,transform .3s}.emp.busy{transform:scale(1.03)}
+.emp .face{font-size:34px;display:block}
+button.primary{box-shadow:0 4px 12px rgba(47,111,237,.35);transition:transform .1s}button.primary:hover{transform:translateY(-1px)}
+
+/* --- вкладки: сравнение, история, журнал --- */
+.sect{display:flex;align-items:center;gap:12px;margin:0 0 14px}
+.sect .big{font-size:30px;width:52px;height:52px;border-radius:14px;background:linear-gradient(135deg,var(--acc-soft),transparent);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;flex:none}
+.sect h2{margin:0;font-size:19px}.sect p{margin:2px 0 0;color:var(--mute);font-size:14px}
+.mode{display:flex;gap:10px;align-items:flex-start;transition:transform .15s,box-shadow .15s}
+.mode:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.08)}
+.mode .me{font-size:28px;line-height:1}.mode input{position:absolute;opacity:0;pointer-events:none}
+.mode{position:relative}.mode:has(input:checked){box-shadow:0 0 0 2px var(--acc) inset}
+.mode:has(input:focus-visible){outline:2px solid var(--acc)}
+.vs{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:stretch;margin:14px 0}
+@media(max-width:700px){.vs{grid-template-columns:1fr}.vs .vsb{justify-self:center}}
+.vsb{align-self:center;font-weight:800;color:var(--mute);background:var(--bg);border:1px solid var(--line);border-radius:50%;width:38px;height:38px;display:flex;align-items:center;justify-content:center;font-size:13px}
+.rc{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--card);position:relative}
+.rc.win{border-color:var(--ok);box-shadow:0 0 0 2px var(--ok-soft)}
+.rc .crown{position:absolute;top:-12px;right:14px;background:var(--ok);color:#fff;font-size:12px;padding:2px 10px;border-radius:10px;font-weight:600}
+.rc .rt{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;margin-bottom:6px}
+.rc .rt a{color:var(--acc);font-weight:600}
+.rc .bn{font-size:34px;font-weight:800;line-height:1.1}.rc .bn small{font-size:14px;font-weight:500;color:var(--mute)}
+.rc table td{padding:5px 2px;font-size:13.5px}.rc table td:last-child{text-align:right;font-weight:600}
+.rc table td.best{color:var(--ok)}
+.cmpt thead th{vertical-align:bottom}
+.cmpt th.g{border-top:4px solid var(--acc);background:var(--acc-soft);color:var(--ink);border-radius:8px 8px 0 0}
+.cmpt th.g.best{border-top-color:var(--ok);background:var(--ok-soft)}
+.cmpt td.best{background:var(--ok-soft);font-weight:700;border-radius:6px}
+.hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.hcard{border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;background:var(--card);border-left:6px solid var(--acc);transition:transform .15s,box-shadow .15s}
+.hcard:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(0,0,0,.09)}
+.hcard.ok{border-left-color:var(--ok)}.hcard.warn{border-left-color:var(--warn)}.hcard.bad{border-left-color:var(--bad)}
+.hcard.sel{box-shadow:0 0 0 2px var(--acc)}
+.hcard .ht{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hcard .hid{font-weight:800;font-size:16px}.hcard .when{margin-left:auto;font-size:12px;color:var(--mute)}
+.hcard .hs{font-size:12.5px;color:var(--mute);margin:2px 0 8px}
+.hcard .hn{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0}
+.hcard .hn div{background:var(--bg);border-radius:8px;padding:6px 8px;font-size:11.5px;color:var(--mute)}
+.hcard .hn b{display:block;font-size:16px;color:var(--ink)}
+.hcard .hp{font-size:12.5px;color:var(--mute)}
+.mini{display:block;height:5px;border-radius:3px;background:var(--line);margin-top:4px;overflow:hidden}.mini i{display:block;height:100%;background:var(--acc)}
+.jrow td{border-left:0}
+.jt{display:inline-flex;align-items:center;gap:6px;padding:2px 10px 2px 6px;border-radius:12px;font-size:12.5px}
+.jt.arrival{background:var(--acc-soft);color:var(--acc)}.jt.service_start{background:var(--warn-soft);color:var(--warn)}.jt.service_end{background:var(--ok-soft);color:var(--ok)}
+.qb{display:inline-block;height:8px;border-radius:4px;background:var(--acc);vertical-align:middle;margin-right:6px;min-width:2px;opacity:.75}
+#jtable tbody tr:nth-child(even) td{background:rgba(127,127,127,.05)}
+#jtable tbody tr:hover td{background:var(--acc-soft)}
+.jstats{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.jstats .chip{font-size:13px;padding:4px 12px}
+.pager button{border-radius:20px;padding:6px 14px}
+</style>
+</head>
+<body>
+<header><h1>📦 Симулятор очереди ПВЗ</h1><span class="sub">смотрим, как клиенты ждут в пункте выдачи заказов</span><div id="db"><i></i><span>проверка БД…</span></div></header>
+
+<div id="tipbox"></div>
+<div class="layout">
+
+<aside class="card">
+ <div class="inner">
+  <h2>Настройте ПВЗ</h2>
+  <p class="hint" style="margin:0 0 6px">Заполните три шага и запустите. Значения уже подставлены.</p>
+  <form id="form" novalidate>
+    <div class="field" style="margin-top:10px"><label for="scenario">Готовый пример</label><select id="scenario"><option value="">Свои значения</option></select></div>
+
+    <div class="step">
+      <h3><span class="num">1</span>Клиенты и сотрудники</h3>
+      <div class="grid2">
+        <div class="field"><label for="rate">Клиентов в час<span class="tip" tabindex="0" aria-label="Подсказка">?<span>Сколько клиентов в среднем приходит за один час. Реальное число меняется случайно: в какой-то час больше, в какой-то меньше.</span></span></label><input id="rate" type="number" min="1" max="200" step="1" value="60" required></div>
+        <div class="field"><label for="emps">Сотрудников<span class="tip r" tabindex="0" aria-label="Подсказка">?<span>Сколько человек одновременно выдают заказы (столов). Каждый обслуживает одного клиента за раз.</span></span></label><input id="emps" type="number" min="1" max="10" step="1" value="2" required></div>
+      </div>
+      <div class="field"><label for="dur">Сколько часов работает ПВЗ</label><input id="dur" type="number" min="1" max="12" step="1" value="8" required></div>
+    </div>
+
+    <div class="step">
+      <h3><span class="num">2</span>Сколько занимает один клиент</h3>
+      <div class="field"><label for="svc">В среднем, минут<span class="tip" tabindex="0" aria-label="Подсказка">?<span>Сколько в среднем длится обслуживание одного клиента при обычной скорости работы: найти посылку, проверить документ, выдать.</span></span></label><input id="svc" type="number" min="0.5" max="30" step="0.5" value="2" required></div>
+      <div class="field"><label for="sdist">Одинаково ли время у разных клиентов<span class="tip" tabindex="0" aria-label="Подсказка">?<span>Среднее время одно и то же. Разница в разбросе: у одних ПВЗ почти все клиенты занимают примерно одинаково, у других бывают и очень быстрые, и очень долгие случаи. Чем разбросаннее время, тем длиннее очередь.</span></span></label>
+        <select id="sdist"><option value="exponential">Бывает и быстро, и долго</option><option value="erlang">Примерно одинаково (Эрланга)</option></select></div>
+      <div class="field" id="kbox"><label for="erlangK">Насколько одинаково (1–30)<span class="tip" tabindex="0" aria-label="Подсказка">?<span>Параметр k распределения Эрланга: число этапов обслуживания. Чем больше число, тем ближе друг к другу время у разных клиентов.</span></span></label><input id="erlangK" type="number" min="1" max="30" step="1" value="3"></div>
+      <p class="hint" id="sdesc"></p>
+      <details><summary>Показать график времени обслуживания</summary><canvas id="dens" aria-label="График: как распределено время обслуживания клиентов"></canvas><p class="hint">По горизонтали минуты на одного клиента, по вертикали — как часто встречается такое время. Пунктир — среднее.</p></details>
+    </div>
+
+    <div class="step">
+      <h3><span class="num">3</span>Как работают сотрудники в течение дня</h3>
+      <div class="field"><label for="smode">Скорость работы</label>
+        <select id="smode"><option value="standard">Одинаково весь день</option><option value="fatigue">Устают к концу смены</option><option value="lunch">Замедляются в обед</option><option value="warmup">Разгоняются утром</option></select></div>
+      <div class="field hide" id="spbox"><label for="speedp">Самая низкая скорость, % от обычной<span class="tip" tabindex="0" aria-label="Подсказка">?<span>100% — обычная скорость. 70% означает, что в самые тяжёлые часы сотрудник работает на треть медленнее: клиент занимает не 2 минуты, а около 2,9.</span></span></label><input id="speedp" type="number" min="30" max="100" step="5" value="70"></div>
+      <p class="hint" id="mdesc"></p>
+      <canvas id="speedc" class="hide" aria-label="График скорости работы сотрудников в течение дня"></canvas>
+    </div>
+
+    <details>
+      <summary>Дополнительно: как приходят клиенты, номер прогона</summary>
+      <div class="field" style="margin-top:10px"><label for="distribution">Как приходят клиенты</label><select id="distribution"><option value="poisson">Случайно, независимо друг от друга (Пуассон)</option><option value="erlang">Более равномерно (Эрланг)</option></select></div>
+      <div class="field hide" id="akbox"><label for="erlangAK">Насколько равномерно (1–30)</label><input id="erlangAK" type="number" min="1" max="30" step="1" value="3"></div>
+      <div class="field"><label for="seed">Номер прогона (seed)<span class="tip" tabindex="0" aria-label="Подсказка">?<span>Симуляция использует случайные числа. Если задать один и тот же номер и параметры, получится точно такой же день. Пусто — номер выберется случайно.</span></span></label><input id="seed" type="text" inputmode="numeric" placeholder="пусто = случайный"></div>
+    </details>
+  </form>
+ </div>
+ <div class="runbar">
+   <button class="primary" id="run" type="submit" form="form">Запустить симуляцию</button>
+   <div id="msg" role="status"></div>
+ </div>
+</aside>
+
+<main class="card">
+  <div class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-tab="result" aria-selected="true">🎛️ Симуляция</button>
+    <button role="tab" data-tab="compare" aria-selected="false">⚖️ Сравнение</button>
+    <button role="tab" data-tab="history" aria-selected="false">🕘 История запусков</button>
+    <button role="tab" data-tab="journal" aria-selected="false">📋 Журнал событий</button>
+  </div>
+
+  <section data-panel="result">
+    <div id="noresult" class="empty">
+      <div class="hero"><span class="a1">🚶</span><span class="a2">🚶‍♀️</span><span class="a3">🚶</span><span>➜</span><span>🧑‍💼</span><span>📦</span></div><h2>Как пользоваться симулятором</h2>
+      <p class="lead">Программа проигрывает рабочий день пункта выдачи: приходят клиенты, сотрудники их обслуживают, если все заняты, образуется очередь. В конце вы увидите, сколько клиенты ждали и справляются ли сотрудники.</p>
+      <div class="steps3">
+        <div><span class="e">🎛️</span><b>1. Задайте ПВЗ</b>Слева: сколько клиентов и сотрудников, сколько занимает обслуживание.</div>
+        <div><span class="e">▶️</span><b>2. Запустите</b>Кнопка «Запустить симуляцию» внизу слева. Займёт около секунды.</div>
+        <div><span class="e">💡</span><b>3. Прочитайте результат</b>Здесь появится оценка («справляются / перегрузка») и объяснение каждой цифры.</div>
+      </div>
+      <button id="example" type="button" class="primary" style="width:auto">Попробовать готовый пример</button>
+    </div>
+
+    <div id="resbox" class="hide">
+      <div class="title"><b id="resid"></b><span id="status" class="chip"></span></div>
+      <p class="sub" id="resmodel" style="margin:0"></p>
+
+      <div class="verdict" id="verdict"><div class="ico" id="vico"></div><div><b id="vtitle"></b><p id="vtext"></p><p class="why" id="vwhy"></p></div></div>
+
+      <div class="main3" id="main3"></div>
+
+      <div class="read"><h3>Как читать этот результат</h3><ul id="howto"></ul><div class="go" id="go"></div></div>
+
+      <section id="recommendations" aria-labelledby="recommendations-title" class="read">
+        <h3 id="recommendations-title">Рекомендации по работе ПВЗ</h3>
+        <div id="recommendations-body" role="status">Откройте результат симуляции для подбора ресурсов.</div>
+      </section>
+
+      <details><summary>Остальные показатели</summary><div class="kpis" id="kpis2"></div></details>
+
+      <h3>Как менялась очередь в течение дня</h3>
+      <canvas id="chart" aria-label="График: сколько клиентов стояло в очереди в каждый момент дня"></canvas>
+      <p class="note" id="chartnote"></p>
+
+      <h3>Проиграть день</h3>
+      <p class="lead" style="margin-bottom:6px">Нажмите «Пуск», чтобы увидеть день по минутам: кто пришёл, кто занят и как растёт очередь.</p>
+      <div class="stage">
+        <div><div id="clock">09:00</div><div class="sub">в очереди: <b id="qn">0</b></div><div class="hint" style="margin:6px 0 0">каждая фигурка — клиент в очереди</div><div id="queue"></div></div>
+        <div id="staff"></div>
+      </div>
+      <div class="ctl">
+        <button id="pp" type="button">Пуск</button>
+        <input type="range" id="scrub" min="0" max="1" step="0.01" value="0" aria-label="Время дня">
+        <select id="speed" aria-label="Скорость показа"><option value="10">медленно</option><option value="30" selected>нормально</option><option value="90">быстро</option><option value="300">очень быстро</option></select>
+      </div>
+
+      <details><summary>Сверка с теорией очередей (для проверки)</summary><p class="note" id="theory"></p></details>
+    </div>
+  </section>
+
+  <section data-panel="compare" class="hide">
+    <div class="sect"><div class="big">⚖️</div><div><h2>Сравнение</h2><p>Что изменится, если поменять одно условие, а клиентов оставить теми же</p></div></div>
+    <div class="pbar"><span id="pbtext"></span><button type="button" id="pbedit">Изменить параметры</button></div>
+    <p class="lead">Сравнение запускает несколько симуляций с одними и теми же клиентами, чтобы разница в результате была только из-за выбранного изменения. Что сравнить?</p>
+    <div class="modes" id="modes">
+      <label class="mode"><span class="me">👥</span><span><input type="radio" name="mode" value="staff" checked><b>Добавить сотрудника</b><small>что изменится, если сотрудников станет на одного больше</small></span></label>
+      <label class="mode"><span class="me">⏱️</span><span><input type="radio" name="mode" value="service"><b>Одинаковость времени обслуживания</b><small>«бывает и быстро, и долго» против «примерно одинаково»</small></span></label>
+      <label class="mode"><span class="me">🌗</span><span><input type="radio" name="mode" value="modes"><b>Скорость в течение дня</b><small>обычная работа, усталость, обед и разгон утром</small></span></label>
+      <label class="mode"><span class="me">🚶</span><span><input type="radio" name="mode" value="arrival"><b>Как приходят клиенты</b><small>случайно (Пуассон) и равномернее (Эрланг)</small></span></label>
+    </div>
+    <div class="bar">
+      <div id="repbox" class="hide" style="display:flex;gap:8px;align-items:center"><label for="repeats" style="margin:0">Сколько раз повторить<span class="tip" tabindex="0" aria-label="Подсказка">?<span>Каждое повторение — отдельный день со своим номером прогона. Чем больше повторов, тем надёжнее вывод, но дольше расчёт.</span></span></label><input id="repeats" type="number" min="1" max="30" step="1" value="10" style="width:80px"></div>
+      <button id="cmp" type="button" class="primary" style="width:auto">Сравнить</button>
+      <span class="sub" id="cmpmsg"></span>
+    </div>
+    <p class="note" id="cmphelp"></p>
+    <div id="cmpout"></div>
+
+    <details class="refd" style="margin-top:18px">
+      <summary>Справка: чем отличаются виды времени обслуживания</summary>
+      <div class="tablewrap ref" style="max-height:none;margin-top:8px"><table>
+        <thead><tr><th>Вид</th><th>Разброс (CV)</th><th>Что описывает</th><th>Ограничение</th></tr></thead>
+        <tbody>
+          <tr><td><b>Бывает и быстро, и долго (экспоненциальное)</b></td><td>1</td><td>Много быстрых клиентов и редкие очень долгие. Простая базовая модель, для неё есть формулы теории очередей.</td><td>Реальная выдача посылок обычно ровнее: очень быстрых клиентов мало.</td></tr>
+          <tr><td><b>Примерно одинаково (Эрланга, k)</b></td><td>1/√k</td><td>Обслуживание из k одинаковых этапов подряд (найти посылку, проверить, выдать). Чем больше k, тем ровнее время.</td><td>Нет очень долгих случаев; k выбирается вручную, это число этапов, а не сотрудников.</td></tr>
+        </tbody></table></div>
+      <p class="note">Во всех вариантах среднее время обслуживания одинаково; меняется только разброс. При той же нагрузке больший разброс означает более длинные очереди.</p>
+    </details>
+  </section>
+
+  <section data-panel="history" class="hide">
+    <div class="sect"><div class="big">🕘</div><div><h2>История запусков</h2><p id="hsub">Все ваши запуски. Нажмите на карточку, чтобы открыть результат.</p></div></div>
+    <div class="hgrid" id="hlist"></div>
+    <p class="note" style="margin-top:14px">Сохранённые запуски нельзя изменить или удалить: так результаты остаются честными.</p>
+  </section>
+
+  <section data-panel="journal" class="hide">
+    <div class="sect"><div class="big">📋</div><div><h2>Журнал событий</h2><p>Всё, что происходило в течение дня, по порядку</p></div></div>
+    <div id="nojournal" class="empty"><p class="lead">Журнал показывает всё, что происходило в течение дня, событие за событием. Сначала запустите симуляцию или откройте запуск из истории.</p></div>
+    <div id="jbox" class="hide">
+      <p class="lead">Каждая строка — одно событие: клиент пришёл, сотрудник начал или закончил обслуживание. «Очередь после» — сколько человек ждало сразу после события.</p>
+      <div class="bar">
+        <b id="jtitle"></b>
+        <select id="jtype" style="width:auto" aria-label="Какие события показывать"><option value="">Все события</option><option value="arrival">🚶 Приход клиента</option><option value="service_start">🛎️ Начало обслуживания</option><option value="service_end">✅ Конец обслуживания</option></select>
+        <span class="pager"><button id="jprev" type="button">← Назад</button> <button id="jnext" type="button">Дальше →</button></span><span id="jinfo" class="sub"></span>
+      </div>
+      <div class="jstats" id="jstats"></div>
+      <div class="tablewrap"><table id="jtable"><thead><tr><th>№</th><th>Время</th><th>Событие</th><th>Клиент</th><th>Сотрудник</th><th>Очередь после</th></tr></thead><tbody id="jbody"></tbody></table></div>
+    </div>
+  </section>
+</main>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmt = (x, d=2) => x == null ? "—" : Number(x).toFixed(d);
+const pct = x => x == null ? "—" : fmt(x*100, 1) + "%";
+const clock = m => { const t = Math.floor(9*60 + m); return String(Math.floor(t/60)%24).padStart(2,"0")+":"+String(t%60).padStart(2,"0"); };
+const plural = (n, a, b, c) => { const m = Math.abs(n)%100, d = m%10; return (m>10&&m<20) ? c : d===1 ? a : (d>=2&&d<=4) ? b : c; };
+let cur = null, pb = null, tNow = 0, playing = false, last = 0, jOffset = 0, qpoints = [], peak = {t:0,q:0}, report = null, reportKind = "";
+
+/* ---------- модели: подписи и математика для графика ---------- */
+const sLabel = p => p.service_distribution === "erlang" ? `Эрланга k=${p.erlang_k}` : "экспоненциальное";
+const modeNames = {standard:"Стандартный", fatigue:"Усталость к концу смены", lunch:"Обеденный спад", warmup:"Разогрев утром"};
+const mLabel = p => p.service_mode && p.service_mode !== "standard" ? `${modeNames[p.service_mode].toLowerCase()}, минимум ${p.speed_percent}%` : "";
+// Профиль скорости: те же формулы, что в core.py (speed_at). t — минуты от открытия.
+function speedAt(mode, pct, hours, t){
+  if (mode === "standard") return 1;
+  const low = pct/100, closing = hours*60;
+  if (mode === "fatigue") return 1 - (1-low)*Math.min(Math.max(t/closing,0),1);
+  if (mode === "lunch"){ const st = 0.45*closing; return (t >= st && t < Math.min(st+60, closing)) ? low : 1; }
+  return t < 60 ? low + (1-low)*t/60 : 1;
+}
+const aLabel = p => p.arrival_distribution === "erlang" ? `Эрланг k=${p.arrival_erlang_k}` : "Пуассон";
+const lnFact = n => { let s=0; for(let i=2;i<=n;i++) s+=Math.log(i); return s; };
+function pdf(kind, m, k, x){
+  if (kind==="erlang"){ const r=k/m; return x<=0 ? (k===1?r:0) : Math.exp(k*Math.log(r)+(k-1)*Math.log(x)-r*x-lnFact(k-1)); }
+  return Math.exp(-x/m)/m;
+}
+const descr = {
+  exponential: "Много быстрых клиентов и редкие очень долгие.",
+  erlang: k => `Обслуживание из ${k} ${plural(k,"этапа","этапов","этапов")} подряд: время у разных клиентов ближе друг к другу, чем в варианте выше.`
+};
+function drawDensity(){
+  const kind=$("sdist").value, m=Number($("svc").value)||2, k=Math.max(1,Math.min(30,parseInt($("erlangK").value)||3));
+  $("kbox").classList.toggle("hide", kind!=="erlang");
+  $("sdesc").textContent = kind==="erlang" ? descr.erlang(k) : descr.exponential;
+  const cv=$("dens"), dpr=devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight; if(!W) return;
+  cv.width=W*dpr; cv.height=H*dpr; const g=cv.getContext("2d"); g.scale(dpr,dpr);
+  const css=getComputedStyle(document.documentElement), acc=css.getPropertyValue("--acc"), mute=css.getPropertyValue("--mute"), line=css.getPropertyValue("--line");
+  const xmax=4*m, L=4, B=16, T=4; let ymax=1/m*1.05;
+  for(let i=1;i<=80;i++){ const v=pdf(kind,m,k,xmax*i/80); if(isFinite(v)) ymax=Math.max(ymax,v*1.08); } ymax=Math.min(ymax,4/m);
+  const X=x=>L+(W-L-4)*x/xmax, Y=y=>H-B-(H-B-T)*Math.min(y,ymax)/ymax;
+  g.strokeStyle=line; g.lineWidth=1; g.beginPath(); g.moveTo(L,H-B); g.lineTo(W-4,H-B); g.stroke();
+  g.fillStyle=mute; g.font="11px system-ui"; g.fillText("0",L,H-3); g.fillText(fmt(m,1)+" мин (среднее)",X(m)-34,H-3); g.fillText(fmt(xmax,0),W-14,H-3);
+  g.strokeStyle=mute; g.setLineDash([4,3]); g.beginPath(); g.moveTo(X(m),T); g.lineTo(X(m),H-B); g.stroke();
+  if(kind!=="exponential"){ g.beginPath(); for(let i=0;i<=120;i++){ const x=xmax*i/120, y=Y(pdf("exponential",m,1,x)); i?g.lineTo(X(x),y):g.moveTo(X(x),y);} g.stroke(); }
+  g.setLineDash([]); g.strokeStyle=acc; g.lineWidth=2; g.beginPath();
+  for(let i=0;i<=160;i++){ const x=xmax*i/160, y=Y(pdf(kind,m,k,Math.max(x,1e-9))); i?g.lineTo(X(x),y):g.moveTo(X(x),y); } g.stroke();
+}
+const modeDescr = (mode, pct, hours) => ({standard:"Сотрудники работают с обычной скоростью весь день.",
+    fatigue:`Скорость плавно падает от 100% при открытии до ${pct}% к закрытию: сотрудники устают.`,
+    lunch:`С ${clock(0.45*hours*60)} на час скорость падает до ${pct}%, потом возвращается к обычной.`,
+    warmup:`В первый час скорость растёт от ${pct}% до 100%, потом остаётся обычной.`})[mode];
+function drawSpeed(){
+  const mode=$("smode").value, pct=Math.max(30,Math.min(100,parseInt($("speedp").value)||70)), hours=Math.max(1,Math.min(12,parseInt($("dur").value)||8));
+  $("spbox").classList.toggle("hide", mode==="standard"); $("speedc").classList.toggle("hide", mode==="standard");
+  $("mdesc").textContent = modeDescr(mode,pct,hours);
+  if (mode==="standard") return;
+  const cv=$("speedc"), dpr=devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight; if(!W) return;
+  cv.width=W*dpr; cv.height=H*dpr; const g=cv.getContext("2d"); g.scale(dpr,dpr);
+  const css=getComputedStyle(document.documentElement), acc=css.getPropertyValue("--acc"), mute=css.getPropertyValue("--mute"), line=css.getPropertyValue("--line");
+  const L=30,B=16,T=6, T1=hours*60, X=t=>L+(W-L-4)*t/T1, Y=v=>T+(H-B-T)*(1-(v-0.2)/0.85);
+  g.strokeStyle=line; g.lineWidth=1; g.fillStyle=mute; g.font="11px system-ui";
+  for (const v of [0.5,1]) { g.beginPath(); g.moveTo(L,Y(v)); g.lineTo(W-4,Y(v)); g.stroke(); g.fillText(Math.round(v*100)+"%",2,Y(v)+4); }
+  for (let i=0;i<=2;i++){ const t=T1*i/2; g.fillText(clock(t), Math.min(X(t)-14, W-34), H-3); }
+  g.strokeStyle=acc; g.lineWidth=2; g.beginPath();
+  for (let i=0;i<=300;i++){ const t=T1*i/300, y=Y(speedAt(mode,pct,hours,t)); i?g.lineTo(X(t),y):g.moveTo(X(t),y); } g.stroke();
+}
+
+async function api(path, opt) {
+  const r = await fetch(path, opt);
+  const j = await r.json().catch(() => ({error:{message:"Сервер ответил непонятно. Попробуйте ещё раз."}}));
+  if (!r.ok) throw new Error(j.error ? j.error.message : "Ошибка " + r.status);
+  return j;
+}
+function say(text, cls="") { const m = $("msg"); m.textContent = text; m.className = cls; }
+function formObj() {
+  return {arrival_rate_per_hour:$("rate").value, employees_count:$("emps").value, mean_service_min:$("svc").value,
+    duration_hours:$("dur").value, random_seed:$("seed").value.trim(),
+    service_distribution:$("sdist").value, erlang_k:$("erlangK").value,
+    arrival_distribution:$("distribution").value, arrival_erlang_k:$("erlangAK").value,
+    service_mode:$("smode").value, speed_percent:$("speedp").value};
+}
+function busy(b) { $("run").disabled = $("cmp").disabled = $("example").disabled = b; }
+function showTab(name) {
+  document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === name));
+  document.querySelectorAll("[data-panel]").forEach(p => p.classList.toggle("hide", p.dataset.panel !== name));
+  document.querySelector(".layout").classList.toggle("solo", name !== "result");
+  if (name === "compare") cmpParams();
+  if (name === "result") { drawDensity(); drawSpeed(); if (pb) drawChart(); }
+}
+
+async function checkDb() {
+  const d = $("db");
+  try { await api("/api/health"); d.className="ok"; d.lastElementChild.textContent="PostgreSQL подключён"; }
+  catch(e) { d.className="bad"; d.lastElementChild.textContent="нет связи с БД"; }
+}
+async function loadScenarios() {
+  const list = await api("/api/scenarios");
+  list.forEach((s,i) => { const o = document.createElement("option"); o.value = i; o.textContent = `${s.name} (${s.arrival_rate_per_hour} кл/ч, ${s.employees_count} сотр.)`; $("scenario").appendChild(o); });
+  $("scenario").onchange = () => { const s = list[$("scenario").value]; if (!s) return;
+    $("rate").value=s.arrival_rate_per_hour; $("emps").value=s.employees_count; $("svc").value=s.mean_service_min; $("dur").value=s.duration_hours; drawDensity(); drawSpeed(); };
+}
+
+/* ---------- один запуск ---------- */
+// Понятная проверка полей до отправки: говорим, какое поле и какие значения допустимы.
+function checkForm() {
+  const rules = [["rate","Клиентов в час",1,200],["emps","Сотрудников",1,10],["dur","Часов работы",1,12],["svc","Среднее время обслуживания",0.5,30]];
+  if ($("sdist").value === "erlang") rules.push(["erlangK","«Насколько одинаково»",1,30]);
+  if ($("smode").value !== "standard") rules.push(["speedp","Самая низкая скорость",30,100]);
+  for (const [id,name,lo,hi] of rules) {
+    const v = Number($(id).value);
+    if ($(id).value.trim()==="" || !isFinite(v) || v<lo || v>hi) { $(id).focus(); return `${name}: введите число от ${lo} до ${hi}.`; }
+  }
+  return "";
+}
+async function runOne(e) {
+  e && e.preventDefault(); const bad = checkForm(); if (bad) { say(bad, "err"); return; }
+  busy(true); say("Считаю…");
+  try {
+    const exp = await api("/api/experiments", {method:"POST", body:JSON.stringify(formObj())});
+    say(`Готово. Запуск №${exp.experiment_id} сохранён в истории.`, "ok");
+    $("seed").value = exp.parameters.random_seed;
+    await openExperiment(exp.experiment_id); await loadHistory(); showTab("result");
+  } catch(err) { say(err.message, "err"); } finally { busy(false); }
+}
+
+/* Оценки показателей. Ориентиры условные: так принято в учебной модели, а не в стандарте. */
+const waitCls = w => w <= 3 ? "ok" : w <= 10 ? "warn" : "bad";
+const overCls = o => o <= 0.10 ? "ok" : o <= 0.30 ? "warn" : "bad";
+const utilCls = u => u >= 0.97 ? "bad" : u >= 0.85 ? "warn" : u < 0.40 ? "" : "ok";
+const waitWord = {ok:"Комфортно", warn:"Долго", bad:"Слишком долго"};
+const overWord = {ok:"Немного", warn:"Много", bad:"Очень много"};
+const utilWord = {ok:"Рабочая загрузка", warn:"Почти нет запаса", bad:"Нет запаса", "":"Много простоя"};
+function verdict(r) {
+  const w = r.avg_wait_min, u = r.utilization, over = r.share_wait_over_10, why = [];
+  let cls = "ok", name = "Очередь справляется";
+  let text = "Сотрудники успевают обслуживать клиентов: ждать приходится недолго.";
+  if (u >= 0.97 || over > 0.3 || w > 10) {
+    cls = "bad"; name = "Перегрузка"; text = "Сотрудники не успевают: очередь накапливается в течение дня, клиенты ждут слишком долго.";
+    if (u >= 0.97) why.push(`сотрудники заняты почти всё время (${pct(u)})`);
+    if (w > 10) why.push(`в среднем ждут ${fmt(w,1)} мин`);
+    if (over > 0.3) why.push(`${pct(over)} клиентов ждали дольше 10 минут`);
+  } else if (u >= 0.85 || over > 0.1 || w > 3) {
+    cls = "warn"; name = "Нагрузка высокая"; text = "Сотрудники справляются, но почти без запаса: при небольшом всплеске клиентов очередь быстро вырастет.";
+    if (u >= 0.85) why.push(`сотрудники заняты ${pct(u)} времени`);
+    if (w > 3) why.push(`в среднем ждут ${fmt(w,1)} мин`);
+    if (over > 0.1) why.push(`${pct(over)} клиентов ждали дольше 10 минут`);
+  } else why.push(`сотрудники заняты ${pct(u)} времени, в среднем ждут ${fmt(w,1)} мин`);
+  return {cls, name, text, why: "Почему такая оценка: " + why.join("; ") + "."};
+}
+function countUp(root){
+  root.querySelectorAll(".kpi>b").forEach(el => { const t = el.textContent, m = t.match(/^([\d.]+)(.*)$/); if(!m) return;
+    const end = parseFloat(m[1]), d = (m[1].split(".")[1]||"").length, suf = m[2], t0 = performance.now();
+    const step = now => { const k = Math.min(1,(now-t0)/700), v = end*(1-Math.pow(1-k,3)); el.textContent = v.toFixed(d)+suf; if(k<1) requestAnimationFrame(step); };
+    requestAnimationFrame(step); });
+}
+function avgServiceMin(clients) {
+  let s = 0, n = 0; for (const c of clients) if (c.service_end_min != null && c.service_start_min != null) { s += c.service_end_min - c.service_start_min; n++; } return n ? s/n : null;
+}
+function showResult(exp) {
+  const r = exp.results, p = exp.parameters;
+  $("noresult").classList.add("hide"); $("resbox").classList.remove("hide");
+  $("resid").textContent = `Результат запуска №${exp.experiment_id}`;
+  $("resmodel").textContent = `${p.arrival_rate_per_hour} клиентов в час · ${p.employees_count} ${plural(p.employees_count,"сотрудник","сотрудника","сотрудников")} · ${p.duration_hours} ч работы · обслуживание в среднем ${p.mean_service_min} мин (${sLabel(p)}) · приходы: ${aLabel(p)}${mLabel(p) ? " · режим: " + mLabel(p) : ""} · seed ${p.random_seed}`;
+  const v = verdict(r); $("status").textContent = v.name; $("status").className = "chip " + v.cls;
+  $("verdict").className = "verdict " + v.cls; $("vico").textContent = {ok:"✅",warn:"⚠️",bad:"🚨"}[v.cls]; $("vtitle").textContent = v.name; $("vtext").textContent = v.text; $("vwhy").textContent = v.why;
+
+  const w = r.avg_wait_min, o = r.share_wait_over_10, u = r.utilization;
+  const nth = o > 0 ? `Примерно каждый ${Math.max(2, Math.round(1/o))}-й клиент.` : "Никому не пришлось ждать так долго.";
+  const card = (name, val, cls, word, text, e) => `<div class="kpi"><div class="n"><span><span class="e">${e}</span>${name}</span><span class="chip ${cls}">${word}</span></div><b>${val}</b><p>${text}</p></div>`;
+  $("main3").innerHTML =
+    card("Среднее ожидание", fmt(w,1)+" мин", waitCls(w), waitWord[waitCls(w)], "Сколько клиент в среднем ждёт, пока его начнут обслуживать. Ориентир: до 3 минут комфортно, больше 10 — слишком долго.","⏱️") +
+    card("Ждали дольше 10 минут", pct(o), overCls(o), overWord[overCls(o)], `Доля клиентов, которым пришлось ждать больше 10 минут. ${nth}`,"🐌") +
+    card("Загрузка сотрудников", pct(u), utilCls(u), utilWord[utilCls(u)], "Доля времени, когда сотрудники заняты. Ориентир: 40–85% рабочая загрузка; выше — нет запаса на всплески, ниже — сотрудники часто простаивают.","💪");
+
+  countUp($("main3"));
+  const closeMin = p.duration_hours*60, late = r.finished_at_min - closeMin;
+  $("kpis2").innerHTML = [
+    ["Самое долгое ожидание", fmt(r.max_wait_min,1)+" мин", "Сколько ждал самый «невезучий» клиент за день."],
+    ["Средняя очередь", fmt(r.avg_queue_len,1)+" чел.", "Сколько человек в среднем стояло в очереди."],
+    ["Самая длинная очередь", r.max_queue_len+" чел.", `Наибольшее число ожидающих сразу. Было около ${clock(peak.t)}.`],
+    ["Обслужено клиентов", r.served_count, "Сколько клиентов получили заказ за день."],
+    ["Простой сотрудников", pct(r.idle_share), "Доля времени, когда сотрудникам нечего было делать."],
+    ["Последний клиент ушёл", clock(r.finished_at_min), late > 1 ? "Позже закрытия: очередь не успела рассосаться." : "До закрытия или вовремя."]]
+    .map(([n,val,t]) => `<div class="kpi"><div class="n"><span>${n}</span></div><b>${val}</b><p>${t}</p></div>`).join("");
+
+  // Блок «Как читать результат»: те же числа, но словами
+  const items = [];
+  items.push(`<b>Ожидание.</b> Клиент в среднем ждал ${fmt(w,1)} мин, а самый невезучий — ${fmt(r.max_wait_min,1)} мин. ${o > 0 ? `Дольше 10 минут ждали ${pct(o)} клиентов.` : "Дольше 10 минут не ждал никто."}`);
+  items.push(`<b>Очередь.</b> В среднем в очереди стояло ${fmt(r.avg_queue_len,1)} чел., а в самый тяжёлый момент (около ${clock(peak.t)}) — ${r.max_queue_len}. На графике ниже видно, когда очередь росла и когда рассасывалась.`);
+  items.push(`<b>Сотрудники.</b> Были заняты ${pct(u)} времени и простаивали ${pct(r.idle_share)}. ${u >= 0.85 ? "Запаса почти нет: любой всплеск клиентов превращается в очередь." : u < 0.4 ? "Сотрудники часто свободны: возможно, их больше, чем нужно." : "Это рабочая загрузка: и не простаивают, и не на пределе."}`);
+  items.push(late > 1 ? `<b>Конец дня.</b> ПВЗ закрывается в ${clock(closeMin)}, но последнего клиента обслужили в ${clock(r.finished_at_min)}: очередь не успела рассосаться, и работа затянулась на ${Math.round(late)} мин.` : `<b>Конец дня.</b> Все клиенты обслужены к закрытию.`);
+  const avgS = pb ? avgServiceMin(pb.clients) : null;
+  if (p.service_mode !== "standard" && avgS && avgS > p.mean_service_min*1.02)
+    items.push(`<b>Режим «${modeNames[p.service_mode].toLowerCase()}».</b> Из-за замедления клиент в среднем занимал ${fmt(avgS,1)} мин вместо ${p.mean_service_min}. Поэтому очередь выросла по сравнению с обычной работой.`);
+  $("howto").innerHTML = items.map(t => `<li>${t}</li>`).join("");
+  $("go").innerHTML = `Ориентиры («комфортно», «долго», «нет запаса») условные. Хотите понять, поможет ли ещё один сотрудник или другой режим? Откройте вкладку <a href="#" id="gocmp">«Сравнение»</a>.`;
+  $("gocmp").onclick = ev => { ev.preventDefault(); showTab("compare"); };
+  $("chartnote").textContent = `Синяя линия — сколько человек стояло в очереди в каждый момент. Кружок — самая длинная очередь (${r.max_queue_len} чел. около ${clock(peak.t)}).` + (late > 1 ? " Серая пунктирная линия — время закрытия ПВЗ." : "") + (p.service_mode !== "standard" ? " Зелёная пунктирная линия — скорость работы сотрудников (верх — обычная скорость)." : "") + " Оранжевая вертикаль — текущий момент при воспроизведении.";
+
+  const a = r.approx, t = r.theory;
+  $("theory").textContent = p.service_mode !== "standard"
+    ? "В режиме со сменой скорости формулы теории очередей не применяются: они описывают постоянную скорость. Результат получен только симуляцией."
+    : !a
+    ? "Загрузка по расчёту ρ ≥ 1: сотрудники не справляются и очередь растёт весь день, поэтому формулы установившегося режима не применяются."
+    : t ? `Теория очередей M/M/${p.employees_count} (формула Эрланга C) даёт ожидание ≈ ${fmt(t.avg_wait_min)} мин, симуляция — ${fmt(r.avg_wait_min)} мин. Теория описывает долгую работу «в среднем», а смена конечная и начинается с пустой очереди, поэтому на одном запуске полного совпадения ждать не стоит.`
+    : `Приближённая теория (Аллен — Каннен; разброс приходов ${fmt(a.ca2,2)}, разброс обслуживания ${fmt(a.cs2,2)}) даёт ожидание ≈ ${fmt(a.avg_wait_min)} мин, симуляция — ${fmt(r.avg_wait_min)} мин. Для одного запуска отличия нормальны.`;
+}
+
+let recommendationsRequest = 0;
+async function loadRecommendations(exp) {
+  const request = ++recommendationsRequest;
+  const host = $("recommendations-body");
+  host.textContent = "Подбираю число выдающих и мест выдачи по повторным симуляциям…";
+  try {
+    const report = await api(`/api/experiments/${exp.experiment_id}/recommendations`);
+    if (request !== recommendationsRequest) return;
+    host.replaceChildren();
+    const title = document.createElement("p");
+    title.className = "recommendation-title";
+    title.textContent = report.title;
+    host.appendChild(title);
+    if (report.recommended_employees !== null) {
+      const cards = document.createElement("div");
+      cards.className = "kpis recommendation-kpis";
+      for (const [label, value] of [["Выдающих одновременно", report.recommended_employees], ["Оборудованных столов выдачи", report.recommended_desks]]) {
+        const card = document.createElement("div");
+        card.className = "kpi";
+        const caption = document.createElement("span");
+        caption.className = "n";
+        caption.textContent = label;
+        const number = document.createElement("b");
+        number.textContent = value;
+        card.append(caption, number);
+        cards.appendChild(card);
+      }
+      host.appendChild(cards);
+    }
+    const criteria = document.createElement("p");
+    criteria.className = "note";
+    criteria.textContent = `Ориентиры подбора — среднее ожидание до ${report.targets.avg_wait_min} мин, доля ждавших больше 10 мин до ${pct(report.targets.share_wait_over_10)}, загрузка до ${pct(report.targets.utilization)}. Проверяется штат от ${report.current_employees} до 10 человек. Номера прогонов: ${report.seeds.join(", ")}.`;
+    host.appendChild(criteria);
+    const details = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = "Подробности расчёта";
+    details.appendChild(summary);
+    if (report.candidates.length) {
+      const wrapper = document.createElement("div");
+      wrapper.className = "tablewrap";
+      wrapper.tabIndex = 0;
+      wrapper.setAttribute("role", "region");
+      wrapper.setAttribute("aria-label", "Таблица подбора сотрудников");
+      const table = document.createElement("table");
+      table.innerHTML = "<thead><tr><th>Выдающих</th><th>Среднее ожидание, мин</th><th>Ждали больше 10 мин</th><th>Загрузка за смену</th><th>Средний пик очереди</th><th>Повторы, достигшие ориентиров</th><th>Ориентиры по средним</th></tr></thead>";
+      const body = document.createElement("tbody");
+      for (const candidate of report.candidates) {
+        const row = document.createElement("tr");
+        const metrics = candidate.metrics;
+        for (const value of [candidate.employees_count, fmt(metrics.avg_wait_min), pct(metrics.share_wait_over_10), pct(metrics.utilization), fmt(metrics.max_queue_len,1), `${candidate.seeds_meeting_targets} из ${report.repetitions}`, candidate.meets_targets ? "Достигнуты" : "Требуется улучшение"]) {
+          const cell = document.createElement("td");
+          cell.textContent = value;
+          row.appendChild(cell);
+        }
+        body.appendChild(row);
+      }
+      table.appendChild(body);
+      wrapper.appendChild(table);
+      details.appendChild(wrapper);
+    }
+    const notes = document.createElement("ul");
+    for (const text of report.notes) {
+      const item = document.createElement("li");
+      item.textContent = text;
+      notes.appendChild(item);
+    }
+    details.appendChild(notes);
+    host.appendChild(details);
+  } catch (error) {
+    if (request !== recommendationsRequest) return;
+    host.textContent = "Не удалось рассчитать рекомендации. " + error.message;
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.textContent = "Повторить подбор";
+    retry.onclick = () => loadRecommendations(exp);
+    host.appendChild(retry);
+  }
+}
+
+async function openExperiment(id) {
+  pb = await api(`/api/experiments/${id}/playback`); cur = pb;
+  qpoints = pb.events.map(e => [e.event_time_min, e.queue_len]);
+  peak = {t:0, q:0}; for (const [t,q] of qpoints) if (q > peak.q) peak = {t, q};
+  showResult(pb);
+  void loadRecommendations(pb);
+  playing = false; $("pp").textContent = "Пуск"; tNow = 0;
+  $("scrub").max = pb.results.finished_at_min;
+  buildStaff(); render(); jOffset = 0; $("jtype").value = "";
+  $("nojournal").classList.add("hide"); $("jbox").classList.remove("hide"); $("jtitle").textContent = `Запуск №${id}`;
+  loadJournal();
+  document.querySelectorAll("#hlist .hcard").forEach(tr => tr.classList.toggle("sel", tr.dataset.id == id));
+}
+async function openAndShow(id) { await openExperiment(id); showTab("result"); }
+
+/* ---------- воспроизведение ---------- */
+function buildStaff() {
+  $("staff").innerHTML = ""; for (let i=1;i<=pb.parameters.employees_count;i++) { const d=document.createElement("div"); d.className="emp"; d.id="emp"+i; $("staff").appendChild(d); }
+}
+function render() {
+  if (!pb) return;
+  const t = tNow, cl = pb.clients; let q = 0; const serving = {};
+  for (const c of cl) {
+    if (c.arrival_min > t) break;
+    if (c.service_start_min > t) q++;
+    else if (c.service_end_min > t) serving[c.employee_no] = c;
+  }
+  $("clock").textContent = clock(t); $("qn").textContent = q;
+  const dots = Math.min(q, 120); const shown = Math.min(q, 40); $("queue").innerHTML = "🧍".repeat(shown) + (q>shown ? `<span class="note">&nbsp;+${q-shown}</span>` : "");
+  for (let i=1;i<=pb.parameters.employees_count;i++) {
+    const c = serving[i], el = $("emp"+i);
+    el.className = "emp" + (c ? " busy" : "");
+    el.innerHTML = `<span class="face">${c ? "🧑‍💼🛍️" : "🧑‍💼☕"}</span><b>Сотрудник ${i}</b>` + (c ? `клиент №${c.client_no}, до ${clock(c.service_end_min)}` : "свободен");
+  }
+  $("scrub").value = t; drawChart();
+}
+function drawChart() {
+  const cv = $("chart"), dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W || !pb) return;
+  cv.width = W*dpr; cv.height = H*dpr; const g = cv.getContext("2d"); g.scale(dpr,dpr);
+  const css = getComputedStyle(document.documentElement), acc = css.getPropertyValue("--acc"), mute = css.getPropertyValue("--mute"), line = css.getPropertyValue("--line"), warn = css.getPropertyValue("--warn");
+  const T = pb.results.finished_at_min, mq = Math.max(1, pb.results.max_queue_len), L=34, B=18, T0=22;
+  const X = t => L + (W-L-6) * t / T, Y = q => H-B - (H-B-T0) * q / mq;
+  g.strokeStyle=line; g.fillStyle=mute; g.font="11px system-ui"; g.lineWidth=1;
+  g.fillText("человек в очереди", 4, 12);
+  for (let i=0;i<=3;i++){ const v=Math.round(mq*i/3), y=Y(v); g.beginPath(); g.moveTo(L,y); g.lineTo(W-6,y); g.stroke(); g.fillText(v,4,y+4); }
+  for (let i=0;i<=4;i++){ const t=T*i/4; g.fillText(clock(t), Math.min(X(t)-14, W-36), H-3); }
+  const pp = pb.parameters, closeMin = pp.duration_hours*60;
+  if (T - closeMin > 1) { g.strokeStyle=mute; g.setLineDash([2,4]); g.beginPath(); g.moveTo(X(closeMin),T0); g.lineTo(X(closeMin),H-B); g.stroke(); g.setLineDash([]); g.fillStyle=mute; g.fillText("закрытие", Math.min(X(closeMin)-24, W-60), 12); }
+  g.strokeStyle=acc; g.lineWidth=1.6; g.beginPath(); let py=Y(0); g.moveTo(X(0),py);
+  for (const [t,q] of qpoints){ g.lineTo(X(t),py); py=Y(q); g.lineTo(X(t),py); } g.lineTo(X(T),py); g.stroke();
+  if (peak.q > 0) { g.fillStyle=acc; g.beginPath(); g.arc(X(peak.t), Y(peak.q), 4, 0, 7); g.fill(); g.fillStyle=css.getPropertyValue("--ink"); const lab=`пик: ${peak.q}`; g.fillText(lab, Math.min(X(peak.t)+7, W-48), Math.max(Y(peak.q)+4, 12)); }
+  if (pp.service_mode !== "standard") {
+    g.strokeStyle=css.getPropertyValue("--ok"); g.lineWidth=1.4; g.setLineDash([5,3]); g.beginPath();
+    for (let i=0;i<=240;i++){ const t=T*i/240, v=speedAt(pp.service_mode,pp.speed_percent,pp.duration_hours,Math.min(t,closeMin)); const y=H-B-(H-B-T0)*v; i?g.lineTo(X(t),y):g.moveTo(X(t),y); }
+    g.stroke(); g.setLineDash([]); g.fillStyle=css.getPropertyValue("--ok"); g.fillText("скорость 100%", W-84, T0-4);
+  }
+  g.strokeStyle=warn; g.lineWidth=2; g.beginPath(); g.moveTo(X(tNow),T0); g.lineTo(X(tNow),H-B); g.stroke();
+}
+function tick(ts) {
+  if (playing) {
+    const dt = (ts - last)/1000; last = ts; tNow += dt * Number($("speed").value);
+    const T = pb.results.finished_at_min; if (tNow >= T) { tNow = T; playing = false; $("pp").textContent = "Пуск"; }
+    render();
+  }
+  requestAnimationFrame(tick);
+}
+
+/* ---------- журнал и история ---------- */
+async function loadJournal() {
+  if (!cur) return; const type = $("jtype").value, lim = 100;
+  const d = await api(`/api/experiments/${cur.experiment_id}/events?offset=${jOffset}&limit=${lim}` + (type ? `&type=${type}` : ""));
+  const names = {arrival:"🚶 приход", service_start:"🛎️ начало обслуживания", service_end:"✅ конец обслуживания"}, mq = Math.max(1, cur.results.max_queue_len);
+  $("jbody").innerHTML = d.items.map(e => `<tr><td>${e.event_no}</td><td>${clock(e.event_time_min)} <small>(${fmt(e.event_time_min)} мин)</small></td><td><span class="jt ${e.event_type}">${names[e.event_type]}</span></td><td>${e.client_no}</td><td>${e.employee_no ?? "—"}</td><td><span class="qb" style="width:${Math.round(e.queue_len/mq*70)}px"></span>${e.queue_len}</td></tr>`).join("");
+  $("jstats").innerHTML = `<span class="chip">Запуск №${cur.experiment_id}</span><span class="chip">Клиентов: ${cur.results.served_count}</span><span class="chip">Самая длинная очередь: ${cur.results.max_queue_len}</span><span class="chip">Всего событий: ${d.total}${type ? " (с учётом фильтра)" : ""}</span>`;
+  $("jinfo").textContent = d.total ? `${jOffset+1}–${Math.min(jOffset+lim, d.total)} из ${d.total}` : "событий нет";
+  $("jprev").disabled = jOffset === 0; $("jnext").disabled = jOffset + lim >= d.total;
+}
+async function loadHistory() {
+  const list = await api("/api/experiments?limit=50");
+  $("hsub").textContent = list.length ? `Сохранено запусков: ${list.length}. Нажмите на карточку, чтобы открыть результат.` : "Здесь будут ваши запуски.";
+  $("hlist").innerHTML = list.length ? list.map(x => { const r = x.results, p = x.parameters, v = r ? verdict(r) : null, d = new Date(x.started_at).toLocaleString("ru-RU", {day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+    return `<div class="hcard ${v ? v.cls : ""}${cur && cur.experiment_id===x.experiment_id ? " sel":""}" data-id="${x.experiment_id}" tabindex="0">
+      <div class="ht"><span class="hid">№${x.experiment_id}</span>${v ? `<span class="chip ${v.cls}">${v.name}</span>` : ""}<span class="when">${d}</span></div>
+      <div class="hs">${x.scenario_name}</div>
+      ${r ? `<div class="hn"><div>ожидание<b>${fmt(r.avg_wait_min,1)} мин</b></div><div>загрузка<b>${pct(r.utilization)}</b><span class="mini"><i style="width:${Math.min(100,r.utilization*100)}%"></i></span></div><div>макс. очередь<b>${r.max_queue_len}</b></div></div>` : ""}
+      <div class="hp">${p.arrival_rate_per_hour} кл/ч · ${p.employees_count} сотр. · ${p.duration_hours} ч · ${p.mean_service_min} мин, ${sLabel(p)}${mLabel(p) ? " · " + mLabel(p) : ""} · приходы: ${aLabel(p)} · seed ${p.random_seed}</div></div>`; }).join("")
+    : `<p class="sub">Запусков пока нет. Запустите симуляцию, и она появится здесь.</p>`;
+  document.querySelectorAll("#hlist .hcard").forEach(c => { const go = () => openAndShow(Number(c.dataset.id)).catch(e => say(e.message,"err")); c.onclick = go; c.onkeydown = e => { if (e.key === "Enter") go(); }; });
+}
+
+/* ---------- сравнения ---------- */
+const helpText = {
+  staff: "Запустим два дня с одними и теми же клиентами: с вашим числом сотрудников и с одним лишним. Так видно, что именно даёт ещё один сотрудник.",
+  service: "Для каждого номера прогона запустим два варианта времени обслуживания: «бывает и очень быстро, и очень долго» и «примерно одинаково» (Эрланга, число из формы). Среднее время и клиенты одинаковы, меняется только разброс.",
+  modes: "Для каждого номера прогона запустим четыре варианта скорости: обычная, усталость, обед и разогрев. Самая низкая скорость берётся из формы. Клиенты одинаковы, меняется только скорость в течение дня.",
+  arrival: "Для каждого номера прогона запустим два варианта прихода клиентов: случайно (Пуассон) и равномернее (Эрланг, число из блока «Дополнительно»). Средняя интенсивность одинакова."
+};
+function cmpParams() {
+  const p = formObj(), n = Number(p.employees_count);
+  $("pbtext").textContent = `Сравнение использует параметры с вкладки «Симуляция»: ${p.arrival_rate_per_hour} клиентов в час, ${p.employees_count} ${plural(n,"сотрудник","сотрудника","сотрудников")}, ${p.duration_hours} ч работы, обслуживание в среднем ${p.mean_service_min} мин.`;
+}
+function mode() { return document.querySelector("input[name=mode]:checked").value; }
+function syncMode() {
+  const m = mode(), max = {service:30, modes:25, arrival:50}[m];
+  $("repbox").classList.toggle("hide", m==="staff"); $("cmphelp").textContent = helpText[m];
+  const ref = document.querySelector("details.refd"); if (ref) ref.classList.toggle("hide", m !== "service");
+  if (max) { $("repeats").max = max; if (Number($("repeats").value) > max) $("repeats").value = max; }
+}
+async function runCompare() {
+  const bad = checkForm(); if (bad) { $("cmpout").innerHTML = `<p class="note" style="color:var(--bad)">${bad}</p>`; return; }
+  const m = mode(); busy(true); $("cmpmsg").textContent = m==="staff" ? "Считаю два дня…" : "Считаю и сохраняю все запуски, это может занять до минуты…";
+  try {
+    const body = formObj();
+    if (m === "staff") body.employees_b = String(Number($("emps").value) + 1); else body.repetitions = $("repeats").value;
+    const d = await api({staff:"/api/compare", service:"/api/compare-service", modes:"/api/compare-modes", arrival:"/api/compare-distributions"}[m], {method:"POST", body:JSON.stringify(body)});
+    report = m === "staff" ? null : d; reportKind = m;
+    if (m === "staff") renderStaff(d); else renderSeries(d, m);
+    $("cmpmsg").textContent = ""; say("Сравнение сохранено в истории.", "ok");
+    await openExperiment(m === "staff" ? d.b.experiment_id : d.runs[0].experiment_id); await loadHistory();
+  } catch(e) { $("cmpmsg").textContent = ""; $("cmpout").innerHTML = `<p class="note" style="color:var(--bad)">${e.message}</p>`; } finally { busy(false); }
+}
+function renderStaff(d) {
+  const rows = [["Среднее ожидание, мин",x=>x.results.avg_wait_min,v=>fmt(v),-1],["Самое долгое ожидание, мин",x=>x.results.max_wait_min,v=>fmt(v),-1],
+    ["Ждали дольше 10 мин",x=>x.results.share_wait_over_10,pct,-1],["Средняя очередь",x=>x.results.avg_queue_len,v=>fmt(v),-1],["Самая длинная очередь",x=>x.results.max_queue_len,v=>v,-1],
+    ["Загрузка сотрудников",x=>x.results.utilization,pct,0],["Обслужено клиентов",x=>x.results.served_count,v=>v,0]];
+  const w1=d.a.results.avg_wait_min, w2=d.b.results.avg_wait_min;
+  const n1 = d.a.parameters.employees_count, n2 = d.b.parameters.employees_count, helps = w2 < w1*0.95;
+  let concl = `Среднее ожидание: ${fmt(w1)} → ${fmt(w2)} мин.`;
+  if (helps) concl = `С ${n2} ${plural(n2,"сотрудником","сотрудниками","сотрудниками")} клиенты ждут в среднем ${fmt(w2,1)} мин вместо ${fmt(w1,1)}: ${w1/Math.max(w2,1e-9) >= 1.5 ? "в " + fmt(w1/Math.max(w2,1e-9),1) + " раза меньше" : "на " + fmt(w1-w2,1) + " мин меньше"}. Ещё один сотрудник помогает.`;
+  else concl += " Разница небольшая: ещё один сотрудник здесь почти ничего не меняет.";
+  const card = (x, other, win) => `<div class="rc${win ? " win" : ""}">${win ? '<span class="crown">🏆 лучше</span>' : ""}
+    <div class="rt"><span>👥 ${x.parameters.employees_count} ${plural(x.parameters.employees_count,"сотрудник","сотрудника","сотрудников")}</span><a href="#" data-exp="${x.experiment_id}">Запуск №${x.experiment_id}</a></div>
+    <div class="bn">${fmt(x.results.avg_wait_min,1)} <small>мин ожидания</small></div>
+    <table>${rows.slice(1).map(r => { const a = r[1](x), o = r[1](other), best = r[3] && a < o; return `<tr><td>${r[0]}</td><td class="${best ? "best" : ""}">${r[2](a)}</td></tr>`; }).join("")}</table></div>`;
+  $("cmpout").innerHTML = `<div class="verdict ${helps ? "ok" : "warn"}"><div class="ico">${helps ? "🏆" : "🤷"}</div><div><b>Вывод</b><p>${concl}</p></div></div>
+    <div class="vs">${card(d.a, d.b, false)}<div class="vsb">VS</div>${card(d.b, d.a, helps)}</div>
+    <p class="note">Номер прогона ${d.seed}: клиенты и длительности обслуживания одинаковы, меняется только число сотрудников. Зелёным отмечено лучшее значение.</p>`;
+  bindOpen();
+}
+function diffText(subject, base, diff) {
+  const m = diff.mean, ci = diff.ci95, size = fmt(Math.abs(m),2);
+  const dir = m < 0 ? "меньше" : "больше";
+  if (!ci) return `${subject} по сравнению с «${base}»: ожидание в среднем ${dir} на ${size} мин (для оценки надёжности нужно больше одного повтора).`;
+  const sure = !(ci[0] <= 0 && ci[1] >= 0);
+  return `${subject} по сравнению с «${base}»: ожидание в среднем ${dir} на ${size} мин (95% интервал от ${fmt(ci[0],2)} до ${fmt(ci[1],2)}). ` + (sure ? "<b>Различие надёжное:</b> интервал не включает ноль." : "<b>Различие ненадёжное:</b> интервал включает ноль, то есть это может быть случайностью.");
+}
+function renderSeries(d, m) {
+  const lowBetter = new Set(["avg_wait_min","avg_queue_len","max_queue_len","share_wait_over_10","finished_at_min"]);
+  const groups = m === "service" ? ["exponential","erlang"] : m === "modes" ? ["standard","fatigue","lunch","warmup"] : ["poisson","erlang"];
+  const names = m === "arrival" ? {poisson:"Пуассон (случайно)", erlang:`Эрланг k=${d.parameters.arrival_erlang_k} (равномернее)`} : d.labels;
+  const keys = [["Среднее ожидание, мин","avg_wait_min"],["Средняя очередь","avg_queue_len"],["Самая длинная очередь (в среднем по повторам)","max_queue_len"],["Ждали дольше 10 мин (доля)","share_wait_over_10"],["Загрузка сотрудников (доля)","utilization"],["Клиентов за смену","served_count"],...(m==="modes" ? [["Фактическое среднее время обслуживания, мин","avg_service_min"],["Последний клиент ушёл, мин от открытия","finished_at_min"]] : [[m==="service"?"Разброс времени обслуживания (CV)":"Разброс интервалов между клиентами (CV)", m==="service"?"service_cv":"arrival_gap_cv"]])];
+  const cell = v => `${fmt(v.mean,3)}${v.ci95 ? ` <small>[${fmt(v.ci95[0],3)}; ${fmt(v.ci95[1],3)}]</small>` : ""}`;
+  let body = keys.map(([l,k]) => { const vals = groups.map(g => d.summary[g][k].mean), mn = Math.min(...vals), uniq = new Set(vals.map(v => v.toFixed(6))).size > 1;
+    return `<tr><td>${l}</td>${groups.map(g=>`<td class="${lowBetter.has(k) && uniq && d.summary[g][k].mean === mn ? "best" : ""}">${cell(d.summary[g][k])}</td>`).join("")}</tr>`; }).join("");
+  if (m === "service") body += `<tr><td>Теория очередей, ожидание (приближённо), мин</td>${groups.map(g=>`<td>${d.theory_wait_min[g]==null ? "—" : fmt(d.theory_wait_min[g],3)}</td>`).join("")}</tr>`;
+  const diffs = m === "service"
+    ? [diffText("«Примерно одинаково»", "бывает и быстро, и долго", d.paired_wait_difference.erlang)]
+    : m === "modes"
+    ? ["fatigue","lunch","warmup"].map(k => diffText(`«${d.labels[k]}»`, d.labels.standard, d.paired_wait_difference[k]))
+    : [diffText("Эрланг", "Пуассон", d.paired_wait_difference)];
+  const runs = d.runs.map(r=>`<tr><td>${r.repeat}</td><td>${r.seed}</td><td>${names[r.distribution]}</td><td><a href="#" data-exp="${r.experiment_id}">№${r.experiment_id}</a></td><td>${r.metrics.served_count}</td><td>${fmt(r.metrics.avg_wait_min,3)}</td><td>${r.metrics.max_queue_len}</td></tr>`).join("");
+  const bestG = groups.reduce((a,g) => d.summary[g].avg_wait_min.mean < d.summary[a].avg_wait_min.mean ? g : a, groups[0]);
+  $("cmpout").innerHTML = `<div class="verdict"><div class="ico">📊</div><div><b>Главный вывод</b>${diffs.map(t => `<p>${t}</p>`).join("")}<p class="why">Лучший вариант по среднему ожиданию: «${names[bestG]}».</p></div></div>
+    <div class="tablewrap" style="max-height:none"><table class="cmpt"><thead><tr><th>Показатель: среднее [95% интервал]</th>${groups.map(g=>`<th class="g${g===bestG ? " best" : ""}">${g===bestG ? "🏆 " : ""}${names[g]}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>
+    <p class="note"><b>Как читать таблицу.</b> Число — среднее по ${d.repetitions} ${plural(d.repetitions,"повтору","повторам","повторам")} (номера прогонов с ${d.runs[0].seed} по ${d.runs[d.runs.length-1].seed}). В скобках — 95% интервал: диапазон, где, скорее всего, лежит настоящее среднее. Чем он уже, тем надёжнее число.</p>
+    <p class="note">${d.method}</p>
+    <div class="bar" style="margin-top:10px"><button type="button" id="dljson">Скачать отчёт JSON</button><button type="button" id="dlcsv">Скачать запуски CSV</button></div>
+    <details><summary>Все запуски (${d.runs.length}); нажмите на номер, чтобы открыть</summary><div class="tablewrap"><table><thead><tr><th>Повтор</th><th>Seed</th><th>Вариант</th><th>Запуск</th><th>Клиентов</th><th>Ожидание, мин</th><th>Макс. очередь</th></tr></thead><tbody>${runs}</tbody></table></div></details>`;
+  $("dljson").onclick = () => download(false); $("dlcsv").onclick = () => download(true); bindOpen();
+}
+function bindOpen() { $("cmpout").querySelectorAll("a[data-exp]").forEach(a => a.onclick = ev => { ev.preventDefault(); openAndShow(Number(a.dataset.exp)).catch(e => say(e.message,"err")); }); }
+function download(csv) {
+  if (!report) return;
+  let content = JSON.stringify(report,null,2), type="application/json", ext="json";
+  if (csv) {
+    const keys=Object.keys(report.runs[0].metrics);
+    content="﻿" + [["repeat","seed","distribution","experiment_id",...keys].join(";"), ...report.runs.map(r=>[r.repeat,r.seed,r.distribution,r.experiment_id,...keys.map(k=>r.metrics[k])].join(";"))].join("\r\n");
+    type="text/csv;charset=utf-8"; ext="csv";
+  }
+  const url=URL.createObjectURL(new Blob([content],{type})), a=document.createElement("a");
+  a.href=url; a.download=({service:"service_comparison.", modes:"modes_comparison."}[reportKind] || "arrival_comparison.")+ext; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+/* ---------- подсказки «?»: показываем поверх всего, чтобы панель их не обрезала ---------- */
+function showTip(el){ const b=$("tipbox"); b.textContent = el.firstElementChild.textContent; b.style.display="block";
+  const r = el.getBoundingClientRect(), w = b.offsetWidth, h = b.offsetHeight;
+  let x = Math.max(8, Math.min(r.left - 8, innerWidth - w - 8)), y = r.bottom + 6; if (y + h > innerHeight - 8) y = r.top - h - 6;
+  b.style.left = x + "px"; b.style.top = Math.max(8,y) + "px"; }
+const hideTip = () => $("tipbox").style.display = "none";
+document.addEventListener("mouseover", e => { const t = e.target.closest(".tip"); t ? showTip(t) : hideTip(); });
+document.addEventListener("focusin", e => { const t = e.target.closest(".tip"); if (t) showTip(t); });
+document.addEventListener("focusout", hideTip);
+document.addEventListener("scroll", hideTip, true);
+/* ---------- подключение ---------- */
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+["sdist","erlangK","svc"].forEach(id => $(id).addEventListener("input", drawDensity));
+["smode","speedp","dur"].forEach(id => $(id).addEventListener("input", drawSpeed));
+$("distribution").onchange = () => $("akbox").classList.toggle("hide", $("distribution").value !== "erlang");
+document.querySelectorAll("input[name=mode]").forEach(r => r.onchange = syncMode);
+$("pbedit").onclick = () => showTab("result"); $("form").onsubmit = runOne; $("cmp").onclick = runCompare;
+$("example").onclick = () => {
+  $("rate").value = 50; $("emps").value = 2; $("svc").value = 2; $("dur").value = 8; $("sdist").value = "exponential"; $("smode").value = "standard"; $("seed").value = "42";
+  drawDensity(); drawSpeed(); runOne();
+};
+$("pp").onclick = () => { if (!pb) return; if (tNow >= pb.results.finished_at_min) tNow = 0; playing = !playing; last = performance.now(); $("pp").textContent = playing ? "Пауза" : "Пуск"; };
+$("scrub").oninput = e => { tNow = Number(e.target.value); render(); };
+$("jtype").onchange = () => { jOffset = 0; loadJournal(); };
+$("jprev").onclick = () => { jOffset = Math.max(0, jOffset-100); loadJournal(); };
+$("jnext").onclick = () => { jOffset += 100; loadJournal(); };
+addEventListener("resize", () => { drawDensity(); drawSpeed(); if (pb) drawChart(); });
+document.querySelectorAll("aside details").forEach(d => d.addEventListener("toggle", () => { drawDensity(); drawSpeed(); }));
+syncMode(); drawDensity(); drawSpeed(); checkDb(); loadScenarios().catch(()=>{}); loadHistory().catch(e => say(e.message,"err")); requestAnimationFrame(tick);
+</script>
+</body>
+</html>

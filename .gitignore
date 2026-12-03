@@ -1,0 +1,12 @@
+.venv/
+.pgdata/
+.postgres-server.log
+__pycache__/
+
+.postgres/
+wheelhouse/
+.env
+.env.*
+*.dump
+*.log
+db/postgres16-template.zip
